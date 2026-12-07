@@ -126,6 +126,18 @@
                     <span>Guías Clínicas</span>
                 </a>
             </div>
+            <!-- Farmacias Cercanas: visible para Cuidador y Paciente (oculto en Admin) -->
+            <div sec:authorize="!hasAuthority('ROL_ADMIN')" class="pt-1">
+                <a th:href="@{/farmacias}"
+                   th:classappend="${activeMenu == 'farmacias'} ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-400 font-semibold' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span>Farmacias Cercanas</span>
+                </a>
+            </div>
         </nav>
     </div>
 

@@ -49,4 +49,11 @@ logging:
   level:
     com.rememberme.app: INFO
     org.hibernate.SQL: DEBUG
-    org.hibernate.orm.jdbc.bind: TRACE
+    org.hibernate.orm.jdbc.bind: TRACE}
+app:
+  google:
+    maps:
+      api-key: ${GOOGLE_MAPS_API_KEY:}
+fcm:
+    enabled: ${APP_FCM_ENABLED:false}
+    credentials-path: ${FIREBASE_CREDENTIALS_PATH:}
