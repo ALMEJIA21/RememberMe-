@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Riesgos de Combinación')}"></head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row min-h-screen">
+
+<aside th:replace="~{fragments/sidebar :: sidebar(${activeMenu})}"></aside>
+
+<div class="flex-1 flex flex-col min-w-0">
+    <main class="p-6 max-w-4xl w-full mx-auto space-y-6">
+        <div>
+            <p class="text-xs font-medium text-teal-600 dark:text-teal-400">RememberMe · Seguridad Farmacológica</p>
+            <h1 class="text-2xl font-bold mt-1">Verificador de Interacciones entre Fármacos</h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Analiza las fórmulas activas de un paciente o consulta manualmente dos medicamentos para conocer sus riesgos y efectos.
+            </p>
+        </div>
+
+        <!-- Bloque 1: Análisis automático por paciente -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+            <h2 class="text-base font-bold">1. Revisar fórmulas activas de un paciente</h2>
+            <form th:action="@{/interacciones}" method="get" class="flex flex-col sm:flex-row gap-3">
+                <select name="pacienteId"
+                        class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                    <option value="">-- Selecciona un paciente --</option>
+                    <option th:each="p : ${pacientes}"
+                            th:value="${p.id}"
+                            th:text="${p.nombreCompleto}"
+                            th:selected="${pacienteSeleccionadoId != null and pacienteSeleccionadoId == p.id}">
+                        Paciente
+                    </option>
+                </select>
+                <button type="submit"
+        class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+    Analizar paciente
+</button>
+                </button>
+            </form>
+
+            <!-- Medicamentos activos del paciente seleccionado -->
+            <div th:if="${medicamentosPaciente != null}" class="space-y-3 pt-2">
+                <div class="flex flex-wrap gap-2">
+                    <span th:each="m : ${medicamentosPaciente}"
+                          class="px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                        <strong th:text="${m.nombre}">Medicamento</strong>
+                        <span th:if="${m.principioActivo != null}" th:text="' (' + ${m.principioActivo} + ')'" class="text-slate-400"></span>
+                    </span>
+                </div>
+
+                <div th:if="${#lists.isEmpty(alertasPaciente)}"
+                     class="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/40 text-sm text-emerald-300">
+                    No se detectaron interacciones de riesgo entre los medicamentos activos actuales de este paciente.
+                </div>
+
+                <div th:each="alerta : ${alertasPaciente}"
+                     th:classappend="${alerta.nivelRiesgo == 'ALTO'} ? 'border-red-500/60 bg-red-950/20' : 'border-amber-500/60 bg-amber-950/20'"
+                     class="border rounded-xl p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="font-bold text-sm">
+                            <span th:text="${alerta.farmacoA}">Fármaco A</span> + <span th:text="${alerta.farmacoB}">Fármaco B</span>
+                        </p>
+                        <span th:text="'Riesgo ' + ${alerta.nivelRiesgo}"
+                              th:classappend="${alerta.nivelRiesgo == 'ALTO'} ? 'bg-red-600 text-white' : 'bg-amber-500 text-slate-950'"
+                              class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase">
+                            Riesgo
+                        </span>
+                    </div>
+                    <p class="text-xs leading-relaxed" th:text="${alerta.efectos}">Efectos</p>
+                    <p class="text-xs text-slate-400" th:text="${alerta.recomendacion}">Recomendación</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bloque 2: Consulta manual entre dos fármacos -->
+        <form th:action="@{/interacciones}" method="post"
+              class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+            <input type="hidden" name="pacienteId" th:value="${pacienteSeleccionadoId}">
+            <h2 class="text-base font-bold">2. Simular combinación entre dos fármacos</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="farmacoA" class="block text-sm font-medium mb-1">Primer fármaco</label>
+                    <input type="text" id="farmacoA" name="farmacoA" th:value="${farmacoA}"
+                           placeholder="Ej. Warfarina Sódica"
+                           required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                </div>
+                <div>
+                    <label for="farmacoB" class="block text-sm font-medium mb-1">Segundo fármaco</label>
+                    <input type="text" id="farmacoB" name="farmacoB" th:value="${farmacoB}"
+                           placeholder="Ej. Ibuprofeno"
+                           required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <span class="text-xs text-slate-500 dark:text-slate-400">
+                    Ejemplos: Warfarina + Ibuprofeno, Insulina + Metformina, Losartán + Naproxeno
+                </span>
+                <button type="submit"
+        class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+    Analizar combinación
+</button>
+                </button>
+            </div>
+        </form>
+
+        <!-- Resultado de simulación manual -->
+        <div th:if="${resultado != null}"
+             th:classappend="${resultado.nivelRiesgo == 'ALTO'} ? 'border-red-500/60 bg-red-950/20' :
+                             (${resultado.nivelRiesgo == 'MODERADO'} ? 'border-amber-500/60 bg-amber-950/20' :
+                             (${resultado.nivelRiesgo == 'BAJO'} ? 'border-sky-500/60 bg-sky-950/20' : 'border-slate-700 bg-slate-900'))"
+             class="border rounded-2xl p-6 space-y-3">
+
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-lg font-bold">
+                    <span th:text="${resultado.farmacoA}">Fármaco A</span>
+                    <span class="text-slate-400 mx-1">+</span>
+                    <span th:text="${resultado.farmacoB}">Fármaco B</span>
+                </h2>
+
+                <span th:text="'Riesgo ' + ${resultado.nivelRiesgo}"
+                      th:classappend="${resultado.nivelRiesgo == 'ALTO'} ? 'bg-red-600 text-white' :
+                                      (${resultado.nivelRiesgo == 'MODERADO'} ? 'bg-amber-500 text-slate-950' :
+                                      (${resultado.nivelRiesgo == 'BAJO'} ? 'bg-sky-500 text-slate-950' : 'bg-slate-700 text-slate-200'))"
+                      class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide">
+                    Riesgo
+                </span>
+            </div>
+
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Efectos posibles al combinarlos</p>
+                <p class="text-sm mt-1 leading-relaxed" th:text="${resultado.efectos}">Descripción de efectos</p>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200/20">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Recomendación clínica</p>
+                <p class="text-sm mt-1 leading-relaxed" th:text="${resultado.recomendacion}">Recomendación</p>
+            </div>
+        </div>
+    </main>
+</div>
+
+</body>
+</html>
