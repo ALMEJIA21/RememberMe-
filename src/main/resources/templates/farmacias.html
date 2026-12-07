@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmacias Cercanas - Remember Me</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 24px;
+            background-color: #f8f9fa;
+        }
+        .contenedor {
+            max-width: 960px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        #map {
+            height: 440px;
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 12px;
+        }
+        .estado {
+            margin: 8px 0 12px;
+            color: #333;
+            font-weight: 500;
+        }
+        #lista-farmacias {
+            margin-top: 18px;
+        }
+        .farmacia-card {
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+            background: #fafafa;
+        }
+        .farmacia-card a {
+            display: inline-block;
+            margin-top: 6px;
+            color: #0d6efd;
+            text-decoration: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+<div class="contenedor">
+    <h2>Farmacias y droguerías cercanas</h2>
+    <p class="estado" id="estado">Solicitando ubicación del navegador...</p>
+
+    <div id="map"></div>
+    <div id="lista-farmacias"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const UBICACION_DEFECTO = { lat: 4.5709, lng: -74.2973 };
+    let map;
+    let capaMarcadores;
+
+    function iniciarMapa(centro, mensajeEstado) {
+        document.getElementById("estado").textContent = mensajeEstado;
+
+        if (!map) {
+            map = L.map("map").setView([centro.lat, centro.lng], 15);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                attribution: "&copy; OpenStreetMap contributors"
+            }).addTo(map);
+            capaMarcadores = L.layerGroup().addTo(map);
+        } else {
+            map.setView([centro.lat, centro.lng], 15);
+            capaMarcadores.clearLayers();
+        }
+
+        L.marker([centro.lat, centro.lng])
+            .addTo(capaMarcadores)
+            .bindPopup("Tu ubicación actual")
+            .openPopup();
+
+        buscarFarmaciasOSM(centro.lat, centro.lng);
+    }
+
+    async function buscarFarmaciasOSM(lat, lng) {
+        const lista = document.getElementById("lista-farmacias");
+        lista.innerHTML = "<p>Buscando farmacias cercanas...</p>";
+
+        const query = `
+            [out:json][timeout:15];
+            (
+              node["amenity"="pharmacy"](around:2000,${lat},${lng});
+              way["amenity"="pharmacy"](around:2000,${lat},${lng});
+            );
+            out center;
+        `;
+
+        try {
+            const resp = await fetch("https://overpass-api.de/api/interpreter", {
+                method: "POST",
+                body: query
+            });
+            const data = await resp.json();
+            lista.innerHTML = "";
+
+            if (!data.elements || data.elements.length === 0) {
+                lista.innerHTML = "<p>No se encontraron farmacias registradas en un radio de 2 km.</p>";
+                return;
+            }
+
+            data.elements.slice(0, 15).forEach((el) => {
+                const fLat = el.lat || (el.center && el.center.lat);
+                const fLng = el.lon || (el.center && el.center.lon);
+                if (!fLat || !fLng) return;
+
+                const nombre = (el.tags && (el.tags.name || el.tags["name:es"])) || "Farmacia / Droguería";
+                const calle = (el.tags && el.tags["addr:street"]) || "";
+                const numero = (el.tags && el.tags["addr:housenumber"]) || "";
+                const direccion = `${calle} ${numero}`.trim() || "Dirección no registrada en OpenStreetMap";
+
+                L.marker([fLat, fLng])
+                    .addTo(capaMarcadores)
+                    .bindPopup(`<strong>${nombre}</strong><br>${direccion}`);
+
+                const urlMapa = `https://www.openstreetmap.org/?mlat=${fLat}&mlon=${fLng}#map=17/${fLat}/${fLng}`;
+                const card = document.createElement("div");
+                card.className = "farmacia-card";
+                card.innerHTML = `
+                    <strong>${nombre}</strong><br>
+                    <span>${direccion}</span><br>
+                    <a href="${urlMapa}" target="_blank" rel="noopener noreferrer">Ver en OpenStreetMap</a>
+                `;
+                lista.appendChild(card);
+            });
+        } catch (err) {
+            console.error(err);
+            lista.innerHTML = "<p>No se pudo consultar el servicio de mapas en este momento.</p>";
+        }
+    }
+
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                iniciarMapa(
+                    { lat: pos.coords.latitude, lng: pos.coords.longitude },
+                    "Mostrando farmacias y droguerías en un radio de 2 km:"
+                );
+            },
+            () => {
+                iniciarMapa(
+                    UBICACION_DEFECTO,
+                    "Ubicación no disponible o denegada. Mostrando zona por defecto:"
+                );
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    } else {
+        iniciarMapa(
+            UBICACION_DEFECTO,
+            "Tu navegador no soporta geolocalización. Mostrando zona por defecto:"
+        );
+    }
+</script>
+</body>
+</html>
