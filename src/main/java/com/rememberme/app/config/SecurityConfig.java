@@ -31,7 +31,7 @@ public class SecurityConfig {
                 // Recursos públicos y estáticos
                 .requestMatchers(
                     "/", "/index", "/auth/**", "/error",
-                    "/css/**", "/js/**", "/images/**",
+                    "/css/**", "/js/**", "/images/**", "/fonts/**",
                     "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"
                 ).permitAll()
 
