@@ -46,6 +46,20 @@ public class MedicamentoServiceImpl implements MedicamentoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Medicamento obtenerMedicamentoParaCuidador(Long medicamentoId, Long cuidadorId) {
+        Medicamento medicamento = medicamentoRepository.findByIdActivaWithPaciente(medicamentoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Medicamento no encontrado o ya inactivo."));
+
+        boolean vinculado = cuidadorPacienteRepository.existsByIdCuidadorIdAndIdPacienteId(
+                cuidadorId, medicamento.getPaciente().getId());
+        if (!vinculado) {
+            throw new ForbiddenException("No tienes permiso para consultar este medicamento.");
+        }
+        return medicamento;
+    }
+
+    @Override
     @Transactional
     public Medicamento crearMedicamento(MedicamentoDto dto, Long cuidadorId) {
         Paciente paciente = pacienteService.obtenerPacienteParaCuidador(dto.getPacienteId(), cuidadorId);
@@ -77,6 +91,42 @@ public class MedicamentoServiceImpl implements MedicamentoService {
 
         generarTomasVentanaInmediata(medicamento);
         return medicamento;
+    }
+
+    @Override
+    @Transactional
+    public Medicamento actualizarMedicamento(Long medicamentoId, MedicamentoDto dto, Long cuidadorId) {
+        Medicamento medicamento = medicamentoRepository.findByIdActivaWithPaciente(medicamentoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Medicamento no encontrado o ya inactivo."));
+
+        boolean vinculado = cuidadorPacienteRepository.existsByIdCuidadorIdAndIdPacienteId(
+                cuidadorId, medicamento.getPaciente().getId());
+        if (!vinculado) {
+            throw new ForbiddenException("No tienes permiso para modificar medicamentos de este paciente.");
+        }
+
+        if (dto.getCantidadDosis() == null || dto.getCantidadDosis().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessRuleException("La cantidad de dosis debe ser mayor a 0.");
+        }
+        if (dto.getFrecuenciaHoras() == null || dto.getFrecuenciaHoras() <= 0) {
+            throw new BusinessRuleException("La frecuencia en horas debe ser mayor a 0.");
+        }
+        if (dto.getFechaFin() != null && dto.getFechaFin().isBefore(medicamento.getFechaHoraInicio().toLocalDate())) {
+            throw new BusinessRuleException("La fecha de fin no puede ser anterior al inicio del tratamiento.");
+        }
+
+        // Paciente y fecha/hora de inicio no son editables: ya determinan el historial de tomas generado.
+        medicamento.setNombre(dto.getNombre().trim());
+        medicamento.setPrincipioActivo(dto.getPrincipioActivo() != null ? dto.getPrincipioActivo().trim() : null);
+        medicamento.setCantidadDosis(dto.getCantidadDosis());
+        medicamento.setUnidadDosis(dto.getUnidadDosis().trim());
+        medicamento.setViaAdministracion(dto.getViaAdministracion());
+        medicamento.setFrecuenciaHoras(dto.getFrecuenciaHoras());
+        medicamento.setEsAltoRiesgo(dto.isEsAltoRiesgo());
+        medicamento.setInstrucciones(dto.getInstrucciones());
+        medicamento.setFechaFin(dto.getFechaFin());
+
+        return medicamentoRepository.save(medicamento);
     }
 
     @Override

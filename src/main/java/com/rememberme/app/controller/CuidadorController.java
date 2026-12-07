@@ -3,6 +3,7 @@ package com.rememberme.app.controller;
 import com.rememberme.app.dto.BienestarDto;
 import com.rememberme.app.dto.MedicamentoDto;
 import com.rememberme.app.dto.PacienteDto;
+import com.rememberme.app.dto.ResultadoInteraccionDto;
 import com.rememberme.app.dto.TomaVerificacionDto;
 import com.rememberme.app.entity.CuidadorPaciente;
 import com.rememberme.app.entity.Medicamento;
@@ -12,6 +13,7 @@ import com.rememberme.app.entity.enums.ViaAdministracion;
 import com.rememberme.app.exception.BusinessRuleException;
 import com.rememberme.app.security.CustomUserDetails;
 import com.rememberme.app.service.BienestarService;
+import com.rememberme.app.service.InteraccionMedicamentosaService;
 import com.rememberme.app.service.MedicamentoService;
 import com.rememberme.app.service.PacienteService;
 import com.rememberme.app.service.RegistroTomaService;
@@ -39,6 +41,7 @@ public class CuidadorController {
     private final PacienteService pacienteService;
     private final MedicamentoService medicamentoService;
     private final BienestarService bienestarService;
+    private final InteraccionMedicamentosaService interaccionMedicamentosaService;
 
     @GetMapping("/panel")
     public String panel(@AuthenticationPrincipal CustomUserDetails usuario, Model model) {
@@ -124,6 +127,24 @@ public class CuidadorController {
         return "redirect:/cuidador/pacientes";
     }
 
+    @PostMapping("/pacientes/editar")
+    public String editarPaciente(@Valid @ModelAttribute("pacienteDto") PacienteDto dto,
+                                 BindingResult bindingResult,
+                                 @AuthenticationPrincipal CustomUserDetails usuario,
+                                 RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("error", bindingResult.getAllErrors().get(0).getDefaultMessage());
+            return "redirect:/cuidador/pacientes";
+        }
+        try {
+            pacienteService.actualizarPacienteParaCuidador(dto.getId(), dto, usuario.getId());
+            redirectAttributes.addFlashAttribute("exito", "Datos del paciente actualizados correctamente.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/cuidador/pacientes";
+    }
+
     @PostMapping("/pacientes/{id}/desactivar")
     public String desactivarPaciente(@PathVariable Long id,
                                      @AuthenticationPrincipal CustomUserDetails usuario,
@@ -152,6 +173,25 @@ public class CuidadorController {
         return "redirect:/cuidador/pacientes";
     }
 
+    @PostMapping("/medicamentos/editar")
+    public String editarMedicamento(@Valid @ModelAttribute("medicamentoDto") MedicamentoDto dto,
+                                    BindingResult bindingResult,
+                                    @AuthenticationPrincipal CustomUserDetails usuario,
+                                    RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("error", bindingResult.getAllErrors().get(0).getDefaultMessage());
+            return "redirect:/cuidador/pacientes";
+        }
+        try {
+            Medicamento actualizado = medicamentoService.actualizarMedicamento(dto.getId(), dto, usuario.getId());
+            redirectAttributes.addFlashAttribute("exito",
+                    "Medicamento " + actualizado.getNombre() + " actualizado correctamente.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/cuidador/pacientes";
+    }
+
     @PostMapping("/medicamentos/{id}/desactivar")
     public String desactivarMedicamento(@PathVariable Long id,
                                         @AuthenticationPrincipal CustomUserDetails usuario,
@@ -159,6 +199,21 @@ public class CuidadorController {
         medicamentoService.desactivarMedicamento(id, usuario.getId());
         redirectAttributes.addFlashAttribute("exito", "Medicamento suspendido del plan activo.");
         return "redirect:/cuidador/pacientes";
+    }
+
+    @GetMapping("/medicamentos/{id}/interacciones")
+    public String verInteracciones(@PathVariable Long id,
+                                   @AuthenticationPrincipal CustomUserDetails usuario,
+                                   Model model) {
+        Medicamento medicamento = medicamentoService.obtenerMedicamentoParaCuidador(id, usuario.getId());
+        ResultadoInteraccionDto resultado =
+                interaccionMedicamentosaService.consultarAdvertencias(medicamento.getPrincipioActivo());
+
+        model.addAttribute("activeMenu", "pacientes");
+        model.addAttribute("breadcrumb", "Advertencias de Interacción");
+        model.addAttribute("medicamento", medicamento);
+        model.addAttribute("resultado", resultado);
+        return "cuidador/interacciones";
     }
 
     @GetMapping("/autocuidado")

@@ -138,4 +138,40 @@ public class AdminServiceImpl implements AdminService {
         }
         cuidadorPacienteRepository.deleteById(id);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Object> generarReporteTomas(Long pacienteId, EstadoToma estado, LocalDate desde, LocalDate hasta) {
+        LocalDate hoy = LocalDate.now();
+        LocalDate fechaDesde = desde != null ? desde : hoy.minusDays(30);
+        LocalDate fechaHasta = hasta != null ? hasta : hoy;
+        if (fechaHasta.isBefore(fechaDesde)) {
+            LocalDate intercambio = fechaDesde;
+            fechaDesde = fechaHasta;
+            fechaHasta = intercambio;
+        }
+
+        LocalDateTime inicio = fechaDesde.atStartOfDay();
+        LocalDateTime fin = fechaHasta.atTime(LocalTime.MAX);
+
+        List<RegistroToma> tomas = registroTomaRepository.buscarParaReporte(pacienteId, estado, inicio, fin);
+
+        long administradas = tomas.stream().filter(t -> t.getEstado() == EstadoToma.ADMINISTRADO).count();
+        long omitidas = tomas.stream().filter(t -> t.getEstado() == EstadoToma.OMITIDO).count();
+        long retrasadas = tomas.stream().filter(t -> t.getEstado() == EstadoToma.RETRASADO).count();
+        long pendientes = tomas.stream().filter(t -> t.getEstado() == EstadoToma.PENDIENTE).count();
+        int adherencia = tomas.isEmpty() ? 0 : (int) Math.round((administradas * 100.0) / tomas.size());
+
+        Map<String, Object> reporte = new LinkedHashMap<>();
+        reporte.put("tomas", tomas);
+        reporte.put("total", tomas.size());
+        reporte.put("administradas", administradas);
+        reporte.put("omitidas", omitidas);
+        reporte.put("retrasadas", retrasadas);
+        reporte.put("pendientes", pendientes);
+        reporte.put("adherencia", adherencia);
+        reporte.put("desde", fechaDesde);
+        reporte.put("hasta", fechaHasta);
+        return reporte;
+    }
 }

@@ -115,10 +115,17 @@ Antes de ejecutar el proyecto en un entorno local, asegúrate de contar con:
    CREATE DATABASE IF NOT EXISTS rememberme_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 
-3. **Verificar credenciales de base de datos en `src/main/resources/application.yml`:**
+3. **Crear las tablas ejecutando el script de esquema:**
+   La aplicación usa `ddl-auto: validate` (Hibernate valida el esquema, pero no lo crea). Antes del primer arranque debes ejecutar el script manualmente:
+   ```bash
+   mysql -u root -p rememberme_db < src/main/resources/db/schema.sql
+   ```
+   O ábrelo y ejecútalo con tu cliente de MariaDB/MySQL preferido (DBeaver, HeidiSQL, etc.) apuntando a `rememberme_db`.
+
+4. **Verificar credenciales de base de datos en `src/main/resources/application.yml`:**
    Asegúrate de que `spring.datasource.url`, `username` y `password` coincidan con tu instancia local de MariaDB.
 
-4. **Compilar y ejecutar la aplicación con Maven Wrapper:**
+5. **Compilar y ejecutar la aplicación con Maven Wrapper:**
    * **Windows (PowerShell / CMD):**
      ```powershell
      .\mvnw spring-boot:run
@@ -128,9 +135,18 @@ Antes de ejecutar el proyecto en un entorno local, asegúrate de contar con:
      ./mvnw spring-boot:run
      ```
 
-5. **Acceder a la plataforma desde el navegador:**
+6. **Acceder a la plataforma desde el navegador:**
    * **Aplicación Web:** `http://localhost:8080`
    * **Documentación Swagger UI:** `http://localhost:8080/swagger-ui/index.html`
+
+7. **Usuarios de prueba (creados automáticamente por `DataSeeder` en el primer arranque, si la base de datos está vacía):**
+
+   | Rol | Correo | Contraseña |
+   | :--- | :--- | :--- |
+   | Administrador | `admin@rememberme.care` | `Admin2026!` |
+   | Cuidador (principal) | `sofia.mendoza@rememberme.care` | `Cuidador2026!` |
+   | Cuidador (apoyo) | `mateo.rios@rememberme.care` | `Cuidador2026!` |
+   | Paciente | `elena.morales@rememberme.care` | `Paciente2026!` |
 
 ---
 

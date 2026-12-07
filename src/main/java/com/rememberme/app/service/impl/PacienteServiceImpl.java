@@ -15,6 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Implementación de la gestión del expediente clínico del paciente.
+ * <p>
+ * Todas las operaciones que recibe un id de paciente junto con un id de cuidador pasan primero
+ * por {@link #obtenerPacienteParaCuidador(Long, Long)}, que valida contra la tabla
+ * {@code cuidador_paciente} que ese cuidador en particular esté vinculado a ese paciente en
+ * particular. Esta es la defensa multi-tenant de la entidad {@code Paciente}: el rol
+ * {@code ROL_CUIDADOR} por sí solo (verificado a nivel de URL en {@code SecurityConfig}) no
+ * impide que un cuidador intente acceder al expediente de un paciente que no es suyo.
+ */
 @Service
 @RequiredArgsConstructor
 public class PacienteServiceImpl implements PacienteService {
@@ -30,6 +40,12 @@ public class PacienteServiceImpl implements PacienteService {
         return cuidadorPacienteRepository.findByCuidadorIdWithPaciente(cuidadorId);
     }
 
+    /**
+     * Busca un paciente activo y verifica que {@code cuidadorId} esté vinculado a él.
+     *
+     * @throws ResourceNotFoundException si el paciente no existe o está archivado
+     * @throws ForbiddenException si el cuidador no tiene un vínculo vigente con el paciente
+     */
     @Override
     @Transactional(readOnly = true)
     public Paciente obtenerPacienteParaCuidador(Long pacienteId, Long cuidadorId) {
@@ -67,6 +83,11 @@ public class PacienteServiceImpl implements PacienteService {
         return paciente;
     }
 
+    /**
+     * Actualiza los datos editables del expediente (nombre, fecha de nacimiento, alergias,
+     * notas clínicas) desde el panel del cuidador, previa validación multi-tenant mediante
+     * {@link #obtenerPacienteParaCuidador(Long, Long)}.
+     */
     @Override
     @Transactional
     public Paciente actualizarPacienteParaCuidador(Long pacienteId, PacienteDto dto, Long cuidadorId) {
@@ -78,6 +99,10 @@ public class PacienteServiceImpl implements PacienteService {
         return pacienteRepository.save(paciente);
     }
 
+    /**
+     * Archiva (borrado lógico) al paciente y, en cascada, desactiva todos sus medicamentos
+     * activos. Nunca se elimina físicamente ninguna fila, para conservar el historial clínico.
+     */
     @Override
     @Transactional
     public void desactivarPacienteParaCuidador(Long pacienteId, Long cuidadorId) {

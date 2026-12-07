@@ -23,6 +23,16 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
+/**
+ * Implementación del registro y verificación de tomas de medicamentos.
+ * <p>
+ * Es el corazón clínico de la aplicación: aquí se aplica el Protocolo de los 5 Correctos
+ * (paciente, medicamento, dosis, vía y hora) antes de permitir que una toma se marque como
+ * {@link EstadoToma#ADMINISTRADO}, y se exige un motivo obligatorio para marcarla como
+ * {@link EstadoToma#OMITIDO}. También aplica la validación multi-tenant que impide que un
+ * cuidador o paciente opere sobre registros de tomas que no le pertenecen (ver
+ * {@link #validarAccesoMultiTenant(Paciente, CustomUserDetails)}).
+ */
 @Service
 @RequiredArgsConstructor
 public class RegistroTomaServiceImpl implements RegistroTomaService {
@@ -31,6 +41,9 @@ public class RegistroTomaServiceImpl implements RegistroTomaService {
     private final CuidadorPacienteRepository cuidadorPacienteRepository;
     private final UsuarioRepository usuarioRepository;
 
+    /**
+     * Devuelve todas las tomas programadas para hoy de los pacientes vinculados a este cuidador.
+     */
     @Override
     @Transactional(readOnly = true)
     public List<RegistroToma> obtenerAgendaHoyCuidador(Long cuidadorId) {
@@ -39,6 +52,10 @@ public class RegistroTomaServiceImpl implements RegistroTomaService {
                 cuidadorId, hoy.atStartOfDay(), hoy.atTime(LocalTime.MAX));
     }
 
+    /**
+     * Devuelve todas las tomas programadas para hoy del plan terapéutico de este paciente
+     * (identificado por el id de su cuenta de usuario, no el id de la entidad {@code Paciente}).
+     */
     @Override
     @Transactional(readOnly = true)
     public List<RegistroToma> obtenerAgendaHoyPaciente(Long usuarioId) {
@@ -47,6 +64,10 @@ public class RegistroTomaServiceImpl implements RegistroTomaService {
                 usuarioId, hoy.atStartOfDay(), hoy.atTime(LocalTime.MAX));
     }
 
+    /**
+     * Calcula el porcentaje de adherencia (tomas ADMINISTRADO / total) sobre una lista de tomas ya cargada.
+     * Devuelve 0 si la lista es nula o vacía, para evitar división por cero.
+     */
     @Override
     public int calcularPorcentajeAdherencia(List<RegistroToma> tomas) {
         if (tomas == null || tomas.isEmpty()) {
@@ -58,6 +79,17 @@ public class RegistroTomaServiceImpl implements RegistroTomaService {
         return (int) Math.round((administradas * 100.0) / tomas.size());
     }
 
+    /**
+     * Registra el desenlace de una toma programada (ADMINISTRADO, OMITIDO o RETRASADO).
+     * <p>
+     * Antes de aplicar el cambio, verifica que {@code usuarioActual} tenga acceso clínico al
+     * paciente dueño de la toma. Si el destino es ADMINISTRADO exige las 5 verificaciones del
+     * protocolo clínico; si es OMITIDO exige un motivo no vacío.
+     *
+     * @throws ResourceNotFoundException si la toma o el usuario ejecutor no existen
+     * @throws ForbiddenException si el usuario actual no está autorizado sobre este paciente
+     * @throws BusinessRuleException si el estado destino es inválido o faltan datos obligatorios
+     */
     @Override
     @Transactional
     public RegistroToma verificarYRegistrarToma(Long tomaId, TomaVerificacionDto dto, CustomUserDetails usuarioActual) {
@@ -124,6 +156,13 @@ public class RegistroTomaServiceImpl implements RegistroTomaService {
         return registroTomaRepository.save(toma);
     }
 
+    /**
+     * Verifica que el usuario autenticado tenga permiso clínico sobre el paciente dado:
+     * un cuidador debe estar vinculado a él en {@code cuidador_paciente}, y un paciente
+     * solo puede operar sobre su propio registro. Cualquier otro rol es rechazado.
+     * Esta comprobación de nivel de servicio es la que evita IDOR (acceso a datos de
+     * otro paciente cambiando el id en la URL), complementando los roles de Spring Security.
+     */
     private void validarAccesoMultiTenant(Paciente paciente, CustomUserDetails usuarioActual) {
         if (usuarioActual.getRol() == RolUsuario.ROL_CUIDADOR) {
             boolean vinculado = cuidadorPacienteRepository.existsByIdCuidadorIdAndIdPacienteId(

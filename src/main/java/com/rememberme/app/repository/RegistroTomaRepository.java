@@ -61,4 +61,19 @@ public interface RegistroTomaRepository extends JpaRepository<RegistroToma, Long
     long countByEstadoAndHoraProgramadaBetween(EstadoToma estado, LocalDateTime inicio, LocalDateTime fin);
 
     long countByHoraProgramadaBetween(LocalDateTime inicio, LocalDateTime fin);
+
+    @Query("""
+            SELECT t FROM RegistroToma t
+            JOIN FETCH t.medicamento m
+            JOIN FETCH m.paciente p
+            LEFT JOIN FETCH t.administradoPor u
+            WHERE t.horaProgramada BETWEEN :inicio AND :fin
+              AND (:pacienteId IS NULL OR p.id = :pacienteId)
+              AND (:estado IS NULL OR t.estado = :estado)
+            ORDER BY t.horaProgramada DESC
+            """)
+    List<RegistroToma> buscarParaReporte(@Param("pacienteId") Long pacienteId,
+                                         @Param("estado") EstadoToma estado,
+                                         @Param("inicio") LocalDateTime inicio,
+                                         @Param("fin") LocalDateTime fin);
 }

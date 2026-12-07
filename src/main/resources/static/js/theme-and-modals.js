@@ -141,6 +141,35 @@
         window.validarEnvioVerificacion();
     };
 
+    // Precarga del modal de edición de Paciente a partir de los data-* del botón "Editar"
+    window.abrirModalEditarPaciente = function (btn) {
+        const campo = (id) => document.getElementById(id);
+        if (campo('editPacienteId')) campo('editPacienteId').value = btn.dataset.id || '';
+        if (campo('editNombreCompleto')) campo('editNombreCompleto').value = btn.dataset.nombre || '';
+        if (campo('editFechaNacimiento')) campo('editFechaNacimiento').value = btn.dataset.fechaNacimiento || '';
+        if (campo('editAlergias')) campo('editAlergias').value = btn.dataset.alergias || '';
+        if (campo('editNotasClinicas')) campo('editNotasClinicas').value = btn.dataset.notas || '';
+        window.openModal('modalEditarPaciente');
+    };
+
+    // Precarga del modal de edición de Medicamento a partir de los data-* del botón "Editar"
+    window.abrirModalEditarMedicamento = function (btn) {
+        const campo = (id) => document.getElementById(id);
+        if (campo('editMedId')) campo('editMedId').value = btn.dataset.id || '';
+        if (campo('editMedPacienteId')) campo('editMedPacienteId').value = btn.dataset.pacienteId || '';
+        if (campo('editMedFechaHoraInicio')) campo('editMedFechaHoraInicio').value = btn.dataset.fechaHoraInicio || '';
+        if (campo('editMedNombre')) campo('editMedNombre').value = btn.dataset.nombre || '';
+        if (campo('editMedPrincipioActivo')) campo('editMedPrincipioActivo').value = btn.dataset.principioActivo || '';
+        if (campo('editMedCantidadDosis')) campo('editMedCantidadDosis').value = btn.dataset.cantidadDosis || '';
+        if (campo('editMedUnidadDosis')) campo('editMedUnidadDosis').value = btn.dataset.unidadDosis || '';
+        if (campo('editMedVia')) campo('editMedVia').value = btn.dataset.via || '';
+        if (campo('editMedFrecuencia')) campo('editMedFrecuencia').value = btn.dataset.frecuenciaHoras || '';
+        if (campo('editMedAltoRiesgo')) campo('editMedAltoRiesgo').checked = btn.dataset.altoRiesgo === 'true';
+        if (campo('editMedFechaFin')) campo('editMedFechaFin').value = btn.dataset.fechaFin || '';
+        if (campo('editMedInstrucciones')) campo('editMedInstrucciones').value = btn.dataset.instrucciones || '';
+        window.openModal('modalEditarMedicamento');
+    };
+
     window.validarEnvioVerificacion = function () {
         const estadoInput = document.getElementById('vtEstadoDestino');
         const btnSubmit = document.getElementById('vtBtnSubmit');

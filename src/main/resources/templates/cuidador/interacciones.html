@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Advertencias de Interacción')}"></head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col lg:flex-row">
+
+<aside th:replace="~{fragments/sidebar :: sidebar(${activeMenu})}"></aside>
+
+<div class="flex-1 flex flex-col min-w-0">
+    <header th:replace="~{fragments/header :: header(${breadcrumb}, 'Volver a Pacientes', '/cuidador/pacientes')}"></header>
+
+    <main class="p-6 max-w-3xl w-full mx-auto space-y-6">
+
+        <!-- Medicamento consultado -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Medicamento</p>
+            <h2 class="text-lg font-display font-bold" th:text="${medicamento.nombre}">Medicamento</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-300 mt-1">
+                <span th:if="${medicamento.principioActivo != null and !medicamento.principioActivo.isBlank()}"
+                      th:text="'Principio activo: ' + ${medicamento.principioActivo}"></span>
+                <span th:if="${medicamento.principioActivo == null or medicamento.principioActivo.isBlank()}"
+                      class="text-slate-400">Sin principio activo registrado</span>
+                · <span th:text="'Paciente: ' + ${medicamento.paciente.nombreCompleto}"></span>
+            </p>
+        </section>
+
+        <!-- Aviso de la fuente -->
+        <div class="p-4 rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/30 text-sky-800 dark:text-sky-300 text-xs leading-relaxed">
+            Esta información proviene de la ficha técnica pública de la
+            <strong>FDA (Food and Drug Administration, EE. UU.)</strong> a través de openFDA, buscada de forma
+            aproximada por el principio activo. El texto original está en inglés y describe las interacciones
+            conocidas de <em>este</em> medicamento en general, no una comparación directa con los demás
+            medicamentos del paciente. <strong>No reemplaza el criterio de un médico o farmacéutico.</strong>
+        </div>
+
+        <!-- Resultado -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <h3 class="text-base font-display font-bold">Advertencias de Interacción (FDA)</h3>
+                <span th:if="${resultado.nombreFda != null}"
+                      class="text-xs font-mono-tabular text-slate-400"
+                      th:text="'FDA: ' + ${resultado.nombreFda}"></span>
+            </div>
+
+            <div th:if="${!resultado.disponible}" class="p-6 text-sm text-slate-600 dark:text-slate-300"
+                 th:text="${resultado.mensaje}">
+                No hay información disponible.
+            </div>
+
+            <div th:if="${resultado.disponible}" class="p-6 space-y-4">
+                <p th:each="advertencia : ${resultado.advertencias}"
+                   class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed border-l-2 border-amber-300 dark:border-amber-800 pl-4"
+                   th:text="${advertencia}">
+                    Texto de advertencia.
+                </p>
+            </div>
+        </section>
+    </main>
+</div>
+
+</body>
+</html>

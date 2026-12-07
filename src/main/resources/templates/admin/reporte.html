@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Reporte de Adherencia')}"></head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col lg:flex-row">
+
+<aside th:replace="~{fragments/sidebar :: sidebar(${activeMenu})}"></aside>
+
+<div class="flex-1 flex flex-col min-w-0">
+    <header th:replace="~{fragments/header :: header(${breadcrumb}, 'Volver al Resumen', '/admin/resumen')}"></header>
+
+    <main class="p-6 max-w-6xl w-full mx-auto space-y-6">
+
+        <!-- Filtros -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
+            <h2 class="text-lg font-display font-bold">Filtrar Reporte de Tomas</h2>
+            <form th:action="@{/admin/reporte}" method="get"
+                  class="mt-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-medium mb-1">Paciente</label>
+                    <select name="pacienteId"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+                        <option value="">Todos los pacientes</option>
+                        <option th:each="p : ${pacientes}" th:value="${p.id}" th:text="${p.nombreCompleto}"
+                                th:selected="${pacienteId != null and pacienteId == p.id}"></option>
+                    </select>
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-medium mb-1">Estado</label>
+                    <select name="estado"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+                        <option value="">Todos los estados</option>
+                        <option th:each="e : ${estados}" th:value="${e}" th:text="${e.etiqueta}"
+                                th:selected="${estado != null and estado == e}"></option>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-medium mb-1">Desde</label>
+                    <input type="date" name="desde" th:value="${#temporals.format(reporte.desde, 'yyyy-MM-dd')}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono-tabular">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-medium mb-1">Hasta</label>
+                    <input type="date" name="hasta" th:value="${#temporals.format(reporte.hasta, 'yyyy-MM-dd')}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono-tabular">
+                </div>
+                <div class="md:col-span-2">
+                    <button type="submit"
+                            class="w-full px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 text-white text-sm font-semibold transition">
+                        Filtrar
+                    </button>
+                </div>
+            </form>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-3">
+                Si no indicas fechas, se muestran por defecto los últimos 30 días.
+            </p>
+        </section>
+
+        <!-- KPIs del reporte -->
+        <section class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-slate-400">Adherencia del Filtro</p>
+                <p class="font-mono-tabular text-2xl font-bold text-teal-700 dark:text-teal-400 mt-2"
+                   th:text="${reporte.adherencia} + '%'">0%</p>
+                <p class="text-xs text-slate-500 mt-1 font-mono-tabular"
+                   th:text="${reporte.administradas} + ' / ' + ${reporte.total} + ' tomas'"></p>
+            </div>
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-slate-400">Administradas</p>
+                <p class="font-mono-tabular text-2xl font-bold mt-2" th:text="${reporte.administradas}">0</p>
+            </div>
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-slate-400">Omitidas</p>
+                <p class="font-mono-tabular text-2xl font-bold text-red-700 dark:text-red-400 mt-2" th:text="${reporte.omitidas}">0</p>
+            </div>
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-slate-400">Retrasadas</p>
+                <p class="font-mono-tabular text-2xl font-bold text-amber-700 dark:text-amber-400 mt-2" th:text="${reporte.retrasadas}">0</p>
+            </div>
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-slate-400">Pendientes</p>
+                <p class="font-mono-tabular text-2xl font-bold mt-2" th:text="${reporte.pendientes}">0</p>
+            </div>
+        </section>
+
+        <!-- Tabla de tomas -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+                <h3 class="text-base font-display font-bold">Tomas del Período Filtrado</h3>
+            </div>
+            <div th:if="${#lists.isEmpty(reporte.tomas)}" class="p-6 text-sm text-slate-500 dark:text-slate-400">
+                No hay tomas registradas para los filtros seleccionados.
+            </div>
+            <div th:if="${!#lists.isEmpty(reporte.tomas)}" class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="px-5 py-3">Paciente</th>
+                        <th class="px-5 py-3">Medicamento</th>
+                        <th class="px-5 py-3">Programada</th>
+                        <th class="px-5 py-3">Real</th>
+                        <th class="px-5 py-3">Estado</th>
+                        <th class="px-5 py-3">Administrado por</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    <tr th:each="t : ${reporte.tomas}">
+                        <td class="px-5 py-3.5 font-medium" th:text="${t.medicamento.paciente.nombreCompleto}"></td>
+                        <td class="px-5 py-3.5" th:text="${t.medicamento.nombre}"></td>
+                        <td class="px-5 py-3.5 font-mono-tabular text-xs"
+                            th:text="${#temporals.format(t.horaProgramada, 'yyyy-MM-dd HH:mm')}"></td>
+                        <td class="px-5 py-3.5 font-mono-tabular text-xs">
+                            <span th:if="${t.horaReal != null}" th:text="${#temporals.format(t.horaReal, 'yyyy-MM-dd HH:mm')}"></span>
+                            <span th:if="${t.horaReal == null}" class="text-slate-400">—</span>
+                        </td>
+                        <td class="px-5 py-3.5">
+                            <span th:if="${t.estado.name() == 'ADMINISTRADO'}" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400" th:text="${t.estado.etiqueta}"></span>
+                            <span th:if="${t.estado.name() == 'OMITIDO'}" class="text-xs font-semibold text-red-700 dark:text-red-400" th:text="${t.estado.etiqueta}"></span>
+                            <span th:if="${t.estado.name() == 'RETRASADO'}" class="text-xs font-semibold text-amber-700 dark:text-amber-400" th:text="${t.estado.etiqueta}"></span>
+                            <span th:if="${t.estado.name() == 'PENDIENTE'}" class="text-xs font-medium text-slate-500 dark:text-slate-400" th:text="${t.estado.etiqueta}"></span>
+                        </td>
+                        <td class="px-5 py-3.5 text-xs">
+                            <span th:if="${t.administradoPor != null}" th:text="${t.administradoPor.nombre}"></span>
+                            <span th:if="${t.administradoPor == null}" class="text-slate-400">—</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+</body>
+</html>
