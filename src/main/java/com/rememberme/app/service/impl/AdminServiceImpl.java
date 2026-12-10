@@ -8,6 +8,7 @@ import com.rememberme.app.exception.BusinessRuleException;
 import com.rememberme.app.exception.ResourceNotFoundException;
 import com.rememberme.app.repository.*;
 import com.rememberme.app.service.AdminService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -22,12 +24,38 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AdminServiceImpl implements AdminService {
 
+    private static final DateTimeFormatter FORMATO_DIA = DateTimeFormatter.ofPattern("MM-dd");
+
     private final UsuarioRepository usuarioRepository;
     private final PacienteRepository pacienteRepository;
     private final MedicamentoRepository medicamentoRepository;
     private final RegistroTomaRepository registroTomaRepository;
     private final CuidadorPacienteRepository cuidadorPacienteRepository;
     private final BienestarCuidadorRepository bienestarCuidadorRepository;
+    private final ObjectMapper objectMapper;
+
+    /**
+     * Serializa una lista de puntos {@code {label, value, color}} a JSON para que
+     * {@code /js/charts.js} la lea desde un bloque {@code <script type="application/json">}
+     * en la vista, sin exponer ninguna librería externa ni llamada a internet.
+     */
+    private String aJson(Object datos) {
+        try {
+            return objectMapper.writeValueAsString(datos);
+        } catch (Exception ex) {
+            return "[]";
+        }
+    }
+
+    private List<Map<String, Object>> distribucionPorEstado(long administradas, long omitidas,
+                                                             long retrasadas, long pendientes) {
+        List<Map<String, Object>> puntos = new ArrayList<>();
+        puntos.add(Map.of("label", "Administrado", "value", administradas, "color", "#059669"));
+        puntos.add(Map.of("label", "Omitido", "value", omitidas, "color", "#b91c1c"));
+        puntos.add(Map.of("label", "Retrasado", "value", retrasadas, "color", "#b45309"));
+        puntos.add(Map.of("label", "Pendiente", "value", pendientes, "color", "#64748b"));
+        return puntos;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -39,6 +67,12 @@ public class AdminServiceImpl implements AdminService {
         long totalTomasHoy = registroTomaRepository.countByHoraProgramadaBetween(inicio, fin);
         long administradasHoy = registroTomaRepository.countByEstadoAndHoraProgramadaBetween(
                 EstadoToma.ADMINISTRADO, inicio, fin);
+        long omitidasHoy = registroTomaRepository.countByEstadoAndHoraProgramadaBetween(
+                EstadoToma.OMITIDO, inicio, fin);
+        long retrasadasHoy = registroTomaRepository.countByEstadoAndHoraProgramadaBetween(
+                EstadoToma.RETRASADO, inicio, fin);
+        long pendientesHoy = registroTomaRepository.countByEstadoAndHoraProgramadaBetween(
+                EstadoToma.PENDIENTE, inicio, fin);
         int adherenciaGlobal = totalTomasHoy == 0 ? 0 : (int) Math.round((administradasHoy * 100.0) / totalTomasHoy);
 
         Map<String, Object> metricas = new LinkedHashMap<>();
@@ -50,6 +84,8 @@ public class AdminServiceImpl implements AdminService {
         metricas.put("totalTomasHoy", totalTomasHoy);
         metricas.put("administradasHoy", administradasHoy);
         metricas.put("adherenciaGlobal", adherenciaGlobal);
+        metricas.put("estadosHoyJson", aJson(
+                distribucionPorEstado(administradasHoy, omitidasHoy, retrasadasHoy, pendientesHoy)));
         return metricas;
     }
 
@@ -172,6 +208,42 @@ public class AdminServiceImpl implements AdminService {
         reporte.put("adherencia", adherencia);
         reporte.put("desde", fechaDesde);
         reporte.put("hasta", fechaHasta);
+        reporte.put("estadosJson", aJson(distribucionPorEstado(administradas, omitidas, retrasadas, pendientes)));
+        reporte.put("serieDiariaJson", aJson(construirSerieDiaria(tomas)));
         return reporte;
+    }
+
+    /**
+     * Agrupa las tomas ya filtradas por día calendario (según su hora programada) para
+     * alimentar la gráfica de tendencia de adherencia del reporte. Se calcula en memoria
+     * sobre la lista ya traída por {@code buscarParaReporte}, sin una consulta adicional.
+     * Para no generar una gráfica ilegible en rangos muy amplios, se limita a los últimos 60 días.
+     */
+    private List<Map<String, Object>> construirSerieDiaria(List<RegistroToma> tomas) {
+        Map<LocalDate, long[]> porDia = new TreeMap<>();
+        for (RegistroToma t : tomas) {
+            LocalDate dia = t.getHoraProgramada().toLocalDate();
+            long[] contadores = porDia.computeIfAbsent(dia, d -> new long[2]); // [administradas, total]
+            contadores[1]++;
+            if (t.getEstado() == EstadoToma.ADMINISTRADO) {
+                contadores[0]++;
+            }
+        }
+
+        List<LocalDate> dias = new ArrayList<>(porDia.keySet());
+        if (dias.size() > 60) {
+            dias = dias.subList(dias.size() - 60, dias.size());
+        }
+
+        List<Map<String, Object>> serie = new ArrayList<>();
+        for (LocalDate dia : dias) {
+            long[] contadores = porDia.get(dia);
+            serie.add(Map.of(
+                    "fecha", dia.format(FORMATO_DIA),
+                    "administradas", contadores[0],
+                    "total", contadores[1]
+            ));
+        }
+        return serie;
     }
 }

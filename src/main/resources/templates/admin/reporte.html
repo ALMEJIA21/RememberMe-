@@ -50,35 +50,34 @@
                     </button>
                 </div>
             </form>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-3">
-                Si no indicas fechas, se muestran por defecto los últimos 30 días.
-            </p>
+            <div class="flex flex-wrap items-center justify-between gap-3 mt-3">
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Si no indicas fechas, se muestran por defecto los últimos 30 días.
+                </p>
+                <a th:href="@{/admin/reporte/exportar(pacienteId=${pacienteId}, estado=${estado}, desde=${reporte.desde}, hasta=${reporte.hasta})}"
+                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-teal-700 text-teal-700 dark:border-teal-500 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs font-semibold transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+                    </svg>
+                    Exportar CSV
+                </a>
+            </div>
         </section>
 
-        <!-- KPIs del reporte -->
-        <section class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Adherencia del Filtro</p>
-                <p class="font-mono-tabular text-2xl font-bold text-teal-700 dark:text-teal-400 mt-2"
-                   th:text="${reporte.adherencia} + '%'">0%</p>
-                <p class="text-xs text-slate-500 mt-1 font-mono-tabular"
-                   th:text="${reporte.administradas} + ' / ' + ${reporte.total} + ' tomas'"></p>
+        <!-- Panorama visual del reporte: dona de estados + tendencia diaria -->
+        <section class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
+                <h3 class="text-sm font-display font-bold mb-1">Adherencia del Filtro</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-4"
+                   th:text="${reporte.administradas} + ' de ' + ${reporte.total} + ' tomas administradas'"></p>
+                <div id="chart-estados" class="min-h-[160px]"></div>
             </div>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Administradas</p>
-                <p class="font-mono-tabular text-2xl font-bold mt-2" th:text="${reporte.administradas}">0</p>
-            </div>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Omitidas</p>
-                <p class="font-mono-tabular text-2xl font-bold text-red-700 dark:text-red-400 mt-2" th:text="${reporte.omitidas}">0</p>
-            </div>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Retrasadas</p>
-                <p class="font-mono-tabular text-2xl font-bold text-amber-700 dark:text-amber-400 mt-2" th:text="${reporte.retrasadas}">0</p>
-            </div>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Pendientes</p>
-                <p class="font-mono-tabular text-2xl font-bold mt-2" th:text="${reporte.pendientes}">0</p>
+            <div class="lg:col-span-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
+                <h3 class="text-sm font-display font-bold mb-1">Tendencia Diaria</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+                    Verde = administradas · Gris = resto de tomas del día (omitidas, retrasadas o pendientes).
+                </p>
+                <div id="chart-tendencia" class="min-h-[180px]"></div>
             </div>
         </section>
 
@@ -129,6 +128,24 @@
         </section>
     </main>
 </div>
+
+<!-- Datos de las gráficas: los calcula AdminServiceImpl y se leen como JSON, -->
+<!-- sin exponer lógica de negocio en el navegador. -->
+<script type="application/json" id="data-estados" th:utext="${reporte.estadosJson}">[]</script>
+<script type="application/json" id="data-tendencia" th:utext="${reporte.serieDiariaJson}">[]</script>
+<script defer th:src="@{/js/charts.js}"></script>
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', function () {
+        const estados = JSON.parse(document.getElementById('data-estados').textContent);
+        const tendencia = JSON.parse(document.getElementById('data-tendencia').textContent);
+        const adherencia = /*[[${reporte.adherencia}]]*/ 0;
+        renderDonutChart('chart-estados', estados, {
+            centroLabel: adherencia + '%',
+            centroSubLabel: 'adherencia'
+        });
+        renderTrendBarChart('chart-tendencia', tendencia);
+    });
+</script>
 
 </body>
 </html>

@@ -1,9 +1,11 @@
 package com.rememberme.app.controller;
 
 import com.rememberme.app.dto.AsignacionCuidadorDto;
+import com.rememberme.app.entity.RegistroToma;
 import com.rememberme.app.entity.enums.EstadoToma;
 import com.rememberme.app.exception.BusinessRuleException;
 import com.rememberme.app.service.AdminService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -13,7 +15,12 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/admin")
@@ -96,5 +103,58 @@ public class AdminController {
         model.addAttribute("pacienteId", pacienteId);
         model.addAttribute("estado", estado);
         return "admin/reporte";
+    }
+
+    /**
+     * Exporta a CSV exactamente las tomas que el reporte muestra para los mismos filtros,
+     * reutilizando {@link AdminService#generarReporteTomas}: no hay una consulta aparte que
+     * pueda desincronizarse de lo que el jurado ve en pantalla.
+     */
+    @GetMapping("/reporte/exportar")
+    public void exportarReporte(@RequestParam(required = false) Long pacienteId,
+                                 @RequestParam(required = false) EstadoToma estado,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+                                 HttpServletResponse response) throws java.io.IOException {
+        Map<String, Object> reporte = adminService.generarReporteTomas(pacienteId, estado, desde, hasta);
+        @SuppressWarnings("unchecked")
+        List<RegistroToma> tomas = (List<RegistroToma>) reporte.get("tomas");
+
+        String nombreArchivo = "reporte-tomas-" + LocalDate.now() + ".csv";
+        response.setContentType("text/csv; charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename=\"" + nombreArchivo + "\"");
+
+        DateTimeFormatter formato = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+        // BOM UTF-8: sin esto, Excel en Windows abre tildes y eñes como caracteres sueltos.
+        response.getOutputStream().write(0xEF);
+        response.getOutputStream().write(0xBB);
+        response.getOutputStream().write(0xBF);
+
+        try (PrintWriter writer = new PrintWriter(response.getOutputStream(), true, StandardCharsets.UTF_8)) {
+            writer.println("Paciente,Medicamento,Programada,Real,Estado,Motivo de omision,Administrado por");
+            for (RegistroToma t : tomas) {
+                writer.println(String.join(",",
+                        csv(t.getMedicamento().getPaciente().getNombreCompleto()),
+                        csv(t.getMedicamento().getNombre()),
+                        csv(t.getHoraProgramada() != null ? t.getHoraProgramada().format(formato) : ""),
+                        csv(t.getHoraReal() != null ? t.getHoraReal().format(formato) : ""),
+                        csv(t.getEstado().getEtiqueta()),
+                        csv(t.getMotivoOmision()),
+                        csv(t.getAdministradoPor() != null ? t.getAdministradoPor().getNombre() : "")
+                ));
+            }
+        }
+    }
+
+    /** Escapa un campo para CSV (comillas dobladas) y lo envuelve en comillas si contiene , " o salto de línea. */
+    private String csv(String valor) {
+        if (valor == null) {
+            return "";
+        }
+        String escapado = valor.replace("\"", "\"\"");
+        if (escapado.contains(",") || escapado.contains("\"") || escapado.contains("\n")) {
+            return "\"" + escapado + "\"";
+        }
+        return escapado;
     }
 }

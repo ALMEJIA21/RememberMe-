@@ -36,6 +36,15 @@
             </div>
         </section>
 
+        <!-- Panorama visual de las tomas de hoy -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
+            <h2 class="text-lg font-display font-bold mb-1">Tomas de Hoy por Estado</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+                Distribución de todas las tomas programadas para el día de hoy, en todo el sistema.
+            </p>
+            <div id="chart-estados-hoy" class="min-h-[160px]"></div>
+        </section>
+
         <!-- Alertas activas de desgaste en cuidadores -->
         <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -112,6 +121,19 @@
         </section>
     </main>
 </div>
+
+<script type="application/json" id="data-estados-hoy" th:utext="${metricas.estadosHoyJson}">[]</script>
+<script defer th:src="@{/js/charts.js}"></script>
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', function () {
+        const estadosHoy = JSON.parse(document.getElementById('data-estados-hoy').textContent);
+        const adherenciaGlobal = /*[[${metricas.adherenciaGlobal}]]*/ 0;
+        renderDonutChart('chart-estados-hoy', estadosHoy, {
+            centroLabel: adherenciaGlobal + '%',
+            centroSubLabel: 'adherencia hoy'
+        });
+    });
+</script>
 
 </body>
 </html>
